@@ -4,6 +4,8 @@ A multi-tenant SaaS client and billing portal. One login, several client organiz
 
 Built with Next.js (App Router), TypeScript, Tailwind CSS, Prisma on PostgreSQL (Neon in the live demo) and pdf-lib.
 
+> **Live demo:** https://nexusos-mkx-official.vercel.app/ , running on Vercel's free tier with a Neon Postgres database and the demo seed data. Log in with `admin@nexus.demo` / `NexusDemo#2026` (ADMIN) or `client@orbital.demo` / `NexusDemo#2026` (CLIENT). It is a portfolio demo, so please don't put anything real in it.
+
 ![English and Arabic dashboards side by side](docs/screenshots/en-ar-side-by-side.png)
 
 <p align="center"><sub>Left: English (LTR). Right: Arabic (RTL). Same page, same data.</sub></p>
