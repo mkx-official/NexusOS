@@ -1,0 +1,14 @@
+services:
+  nexusos:
+    build: .
+    ports:
+      - "3000:3000"
+    environment:
+      SESSION_SECRET: ${SESSION_SECRET:?set SESSION_SECRET (openssl rand -hex 32)}
+      SEED_DEMO: "1"
+      # The session cookie is Secure in production. Behind plain http://localhost it needs this.
+      INSECURE_COOKIES: "1"
+    volumes:
+      - nexus-data:/data
+volumes:
+  nexus-data:
