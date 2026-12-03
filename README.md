@@ -2,7 +2,7 @@
 
 A multi-tenant SaaS client and billing portal. One login, several client organizations, a different role in each, and every query scoped to the organization it belongs to. Dark "obsidian" UI in English, Arabic (RTL) and German.
 
-Built with Next.js (App Router), TypeScript, Tailwind CSS, Prisma (SQLite locally, PostgreSQL-ready) and pdf-lib.
+Built with Next.js (App Router), TypeScript, Tailwind CSS, Prisma on PostgreSQL (Neon in the live demo) and pdf-lib.
 
 ![English and Arabic dashboards side by side](docs/screenshots/en-ar-side-by-side.png)
 
@@ -66,13 +66,21 @@ tests/                 vitest: RBAC, isolation, key hashing, sessions, PDF
 
 ## Run it
 
-Requires Node 20+.
+Requires Node 20+ and a Postgres database (Neon, Supabase, or local). The repo also ships an SQLite schema if you want a zero-config local run.
 
 ```bash
 npm install
-cp .env.example .env        # set SESSION_SECRET (openssl rand -hex 32)
+cp .env.example .env        # set DATABASE_URL, DIRECT_URL and SESSION_SECRET (openssl rand -hex 32)
 npm run setup               # prisma db push + seed demo tenants
 npm run dev                 # http://localhost:3000
+```
+
+Zero-config local run on SQLite instead of Postgres:
+
+```bash
+cp prisma/schema.sqlite.prisma prisma/schema.prisma
+echo 'DATABASE_URL="file:./dev.db"' >> .env
+npm run setup:sqlite && npm run dev
 ```
 
 Demo logins (password `NexusDemo#2026`):
@@ -84,11 +92,11 @@ Demo logins (password `NexusDemo#2026`):
 
 Production build: `npm run build && npm start`. The session cookie is `Secure` in production, so serve over HTTPS, or set `INSECURE_COOKIES=1` for a local http run.
 
-Docker:
+Docker (app + Postgres, schema pushed and demo data seeded on first start):
 
 ```bash
 export SESSION_SECRET=$(openssl rand -hex 32)
-docker compose up --build   # http://localhost:3000, demo data seeded
+docker compose up --build   # http://localhost:3000
 ```
 
 Try the key flow from a terminal:
@@ -108,9 +116,9 @@ npm run typecheck   # tsc --noEmit
 
 The suite covers the RBAC matrix, cross-tenant reads and writes, hash-only key storage, key authentication and revocation, session tamper and expiry checks, and PDF output.
 
-## Moving to PostgreSQL
+## Postgres and SQLite
 
-Change `provider` to `"postgresql"` in `prisma/schema.prisma`, set `DATABASE_URL`, and run `prisma migrate dev`. Role, status and tier are plain strings validated in TypeScript, so they can become native enums if you like.
+`prisma/schema.prisma` targets PostgreSQL and is what the live demo runs on. `prisma/schema.sqlite.prisma` is the same model set for SQLite, used by the test suite and by the zero-config local run. Role, status and tier are plain strings validated in TypeScript, so they can become native enums if you prefer.
 
 ## Honest limits
 
@@ -118,6 +126,7 @@ Change `provider` to `"postgresql"` in `prisma/schema.prisma`, set `DATABASE_URL
 - "Tenant isolated (RLS)" in the UI means application-level scoping by `organizationId`. It is not PostgreSQL row-level security. On Postgres you could add RLS policies as a second layer.
 - The PDF fingerprint lets you check a document against its ledger row. It is not a digital signature, and the invoice does not calculate tax.
 - Billing is a ledger only. No payment provider is connected.
+- The Docker setup is written but not exercised in CI. The live demo runs on Vercel's free tier against Neon's free tier, so the first request after idle can take a second or two while Postgres wakes up.
 
 ## License
 
