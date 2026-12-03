@@ -1,13 +1,14 @@
-// SQLite keeps local setup zero-config. To move to PostgreSQL change `provider`
-// to "postgresql", point DATABASE_URL at your server and (optionally) turn the
-// String role/status/tier columns into native enums.
+// PostgreSQL is the deployment default (Neon, or any Postgres).
+// For a zero-config local run or the test suite, use prisma/schema.sqlite.prisma.
+// String role/status/tier columns stay as strings so both schemas share one model set.
 generator client {
   provider = "prisma-client-js"
 }
 
 datasource db {
-  provider = "sqlite"
-  url      = env("DATABASE_URL")
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
 }
 
 model User {

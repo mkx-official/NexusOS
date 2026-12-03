@@ -1,14 +1,32 @@
 services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: nexusos
+      POSTGRES_PASSWORD: nexusos
+      POSTGRES_DB: nexusos
+    volumes:
+      - nexus-pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U nexusos"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
   nexusos:
     build: .
     ports:
       - "3000:3000"
+    depends_on:
+      db:
+        condition: service_healthy
     environment:
+      DATABASE_URL: postgresql://nexusos:nexusos@db:5432/nexusos?schema=public
+      DIRECT_URL: postgresql://nexusos:nexusos@db:5432/nexusos?schema=public
       SESSION_SECRET: ${SESSION_SECRET:?set SESSION_SECRET (openssl rand -hex 32)}
       SEED_DEMO: "1"
       # The session cookie is Secure in production. Behind plain http://localhost it needs this.
       INSECURE_COOKIES: "1"
-    volumes:
-      - nexus-data:/data
+
 volumes:
-  nexus-data:
+  nexus-pg:

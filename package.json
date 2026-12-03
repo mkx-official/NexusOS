@@ -5,13 +5,16 @@
   "description": "Multi-tenant SaaS client and billing portal with RBAC, hashed API keys, PDF invoices and EN/AR/DE i18n.",
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "prisma generate && next build",
     "start": "next start -p ${PORT:-3000}",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run",
+    "test": "prisma generate --schema prisma/schema.sqlite.prisma && vitest run",
     "db:push": "prisma db push",
     "db:seed": "tsx prisma/seed.ts",
-    "setup": "prisma db push && tsx prisma/seed.ts"
+    "setup": "prisma db push && tsx prisma/seed.ts",
+    "postinstall": "prisma generate",
+    "db:push:sqlite": "prisma db push --schema prisma/schema.sqlite.prisma",
+    "setup:sqlite": "prisma db push --schema prisma/schema.sqlite.prisma && tsx prisma/seed.ts"
   },
   "dependencies": {
     "@prisma/client": "^6.19.3",

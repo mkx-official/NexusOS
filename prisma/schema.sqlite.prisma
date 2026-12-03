@@ -1,0 +1,95 @@
+// SQLite keeps local setup zero-config. To move to PostgreSQL change `provider`
+// to "postgresql", point DATABASE_URL at your server and (optionally) turn the
+// String role/status/tier columns into native enums.
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String       @id @default(cuid())
+  email        String       @unique
+  name         String
+  passwordHash String
+  createdAt    DateTime     @default(now())
+  memberships  Membership[]
+  apiKeys      ApiKey[]
+}
+
+model Organization {
+  id          String       @id @default(cuid())
+  name        String
+  slug        String       @unique
+  tier        String // ENTERPRISE PRO | SCALE TIER
+  apiLimit    Int
+  apiUsage    Int          @default(0)
+  mrrCents    Int
+  nextBilling DateTime
+  createdAt   DateTime     @default(now())
+  memberships Membership[]
+  projects    Project[]
+  apiKeys     ApiKey[]
+  invoices    Invoice[]
+}
+
+// A user can belong to many organizations with a different role in each.
+model Membership {
+  id             String       @id @default(cuid())
+  userId         String
+  organizationId String
+  role           String // ADMIN | MANAGER | CLIENT
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, organizationId])
+  @@index([organizationId])
+}
+
+model Project {
+  id             String       @id @default(cuid())
+  organizationId String
+  code           String // e.g. PRJ-901
+  title          String
+  environment    String // PRODUCTION | STAGING
+  progress       Int
+  eta            String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId])
+}
+
+// The raw secret is never stored. Only its SHA-256 hash and a display prefix.
+model ApiKey {
+  id             String       @id @default(cuid())
+  organizationId String
+  createdById    String?
+  name           String
+  prefix         String // nx_live_89f4...c92a
+  keyHash        String       @unique // hex SHA-256 of the full secret
+  status         String       @default("ACTIVE") // ACTIVE | REVOKED
+  createdAt      DateTime     @default(now())
+  lastUsedAt     DateTime?
+  revokedAt      DateTime?
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  createdBy      User?        @relation(fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([organizationId])
+}
+
+model Invoice {
+  id             String       @id @default(cuid())
+  organizationId String
+  number         String // INV-2026-011
+  issuedAt       DateTime
+  amountCents    Int
+  plan           String
+  status         String // PAID | PROCESSING
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, number])
+  @@index([organizationId])
+}
