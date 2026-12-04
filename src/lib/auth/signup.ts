@@ -9,7 +9,7 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 export type SignupError = 'invalid_email' | 'weak_password' | 'invalid_name' | 'invalid_org' | 'email_taken' | 'busy';
 
-export function validateSignup(input: { name?: unknown; email?: unknown; password?: unknown; orgName?: unknown }):
+export function validateSignup(input: { name?: unknown; email?: unknown; password?: unknown; orgName?: unknown }, opts: { orgOptional?: boolean } = {}):
   | { ok: true; name: string; email: string; password: string; orgName: string }
   | { ok: false; error: SignupError } {
   const name = typeof input.name === 'string' ? input.name.trim() : '';
@@ -18,7 +18,7 @@ export function validateSignup(input: { name?: unknown; email?: unknown; passwor
   const orgName = typeof input.orgName === 'string' ? input.orgName.trim() : '';
   if (name.length < 1 || name.length > 80) return { ok: false, error: 'invalid_name' };
   if (email.length > 254 || !EMAIL_RE.test(email)) return { ok: false, error: 'invalid_email' };
-  if (orgName.length < 2 || orgName.length > 80) return { ok: false, error: 'invalid_org' };
+  if (!opts.orgOptional && (orgName.length < 2 || orgName.length > 80)) return { ok: false, error: 'invalid_org' };
   if (
     password.length < PASSWORD_MIN ||
     Buffer.byteLength(password) > PASSWORD_MAX ||
@@ -41,7 +41,7 @@ export function slugify(name: string): string {
 }
 
 /** Create a user plus their own organization with the ADMIN role. Never touches other organizations. */
-export async function createAccount(v: { name: string; email: string; password: string; orgName: string }, now = new Date()) {
+export async function createAccount(v: { name: string; email: string; password: string; orgName: string }, now = new Date(), opts: { joinOrganizationId?: string; joinRole?: string } = {}) {
   const since = new Date(now.getTime() - 60 * 60 * 1000);
   if ((await prisma.user.count({ where: { createdAt: { gte: since } } })) >= SIGNUPS_PER_HOUR_GLOBAL) {
     return { ok: false as const, error: 'busy' as const };
@@ -53,6 +53,10 @@ export async function createAccount(v: { name: string; email: string; password: 
   try {
     const user = await prisma.$transaction(async (tx) => {
       const u = await tx.user.create({ data: { email: v.email, name: v.name, passwordHash } });
+      if (opts.joinOrganizationId && opts.joinRole) {
+        await tx.membership.create({ data: { userId: u.id, organizationId: opts.joinOrganizationId, role: opts.joinRole } });
+        return u;
+      }
       const org = await tx.organization.create({
         data: {
           name: v.orgName,

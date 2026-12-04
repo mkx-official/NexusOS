@@ -172,7 +172,7 @@ describe('self-signup, workspace features and isolation', () => {
   });
 
   it('PDF renders for new invoices, including non-Latin text', async () => {
-    expect(pdfSafe('Café مرحبا\nline')).toBe('Café ????? line');
+    expect(pdfSafe('Café مرحبا\nline 日本')).toBe('Café مرحبا line ??');
     const bytes = await renderInvoicePdf({
       number: 'INV-2026-001',
       issuedAt: new Date(),

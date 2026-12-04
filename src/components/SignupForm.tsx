@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { LANGS } from '@/lib/i18n/translations';
 import { APP_TEXT } from '@/lib/i18n/app';
@@ -19,7 +19,20 @@ export default function SignupForm() {
   const [password, setPassword] = useState('');
   const [showPw, setShowPw] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [checkInbox, setCheckInbox] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [invite, setInvite] = useState('');
+  const [inviteInfo, setInviteInfo] = useState<{ organizationName: string; role: string } | null>(null);
+
+  useEffect(() => {
+    const t = new URLSearchParams(window.location.search).get('invite') ?? '';
+    if (!t) return;
+    setInvite(t);
+    fetch(`/api/invites/info?t=${encodeURIComponent(t)}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then(setInviteInfo)
+      .catch(() => setInviteInfo(null));
+  }, []);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -29,13 +42,14 @@ export default function SignupForm() {
       const res = await fetch('/api/auth/signup', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, orgName, email, password }),
+        body: JSON.stringify({ name, orgName, email, password, invite: invite || undefined }),
       });
       if (!res.ok) {
         const code = ((await res.json().catch(() => null)) as { code?: string } | null)?.code ?? 'generic';
         setError(a.errors[code] ?? a.errors.generic);
         return;
       }
+      if (((await res.json().catch(() => null)) as { verify?: boolean } | null)?.verify) return setCheckInbox(true);
       // Hard navigation: avoids a stale client router cache from before the session existed.
       window.location.assign('/');
     } catch {
@@ -79,10 +93,14 @@ export default function SignupForm() {
           {a.fName}
           <input type="text" required maxLength={80} autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} className={INPUT} />
         </label>
-        <label className={LABEL}>
-          {a.fOrg}
-          <input type="text" required maxLength={80} value={orgName} onChange={(e) => setOrgName(e.target.value)} className={INPUT} />
-        </label>
+        {inviteInfo ? (
+          <p className="text-xs text-blue-300">{a.signupJoining.replace('{org}', inviteInfo.organizationName).replace('{role}', a.roles[inviteInfo.role] ?? inviteInfo.role)}</p>
+        ) : (
+          <label className={LABEL}>
+            {a.fOrg}
+            <input type="text" required maxLength={80} value={orgName} onChange={(e) => setOrgName(e.target.value)} className={INPUT} />
+          </label>
+        )}
         <label className={LABEL}>
           {a.fEmail}
           <input
@@ -125,6 +143,7 @@ export default function SignupForm() {
           </div>
           <span className="block mt-1 text-[11px] normal-case tracking-normal text-zinc-500">{a.passwordHint}</span>
         </label>
+        {checkInbox && <p role="status" className="text-xs text-emerald-400 font-mono">{a.verifyCheck}</p>}
         {error && <p role="alert" className="text-xs text-rose-400 font-mono">{error}</p>}
         <button
           type="submit"

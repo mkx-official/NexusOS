@@ -93,3 +93,11 @@ model Invoice {
   @@unique([organizationId, number])
   @@index([organizationId])
 }
+
+// Optional email features only. A row means "this user has not verified their email yet".
+// Nothing reads or writes this table unless SMTP or Resend is configured (see .env.example),
+// so a deployment without email never touches it.
+model PendingVerification {
+  userId    String   @id
+  createdAt DateTime @default(now())
+}

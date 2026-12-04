@@ -4,6 +4,7 @@ import { prisma } from '@/lib/db';
 import { resolveTenant } from '@/lib/tenant/context';
 import { getDashboard, listWorkspaces } from '@/lib/tenant/queries';
 import Dashboard from '@/components/Dashboard';
+import { emailEnabled, stripeEnabled } from '@/lib/features';
 
 export const dynamic = 'force-dynamic';
 
@@ -24,5 +25,5 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ o
   if (!ctx) redirect('/login');
 
   const data = await getDashboard(ctx);
-  return <Dashboard userName={user.name} workspaces={workspaces} data={data} />;
+  return <Dashboard userName={user.name} workspaces={workspaces} data={data} features={{ email: emailEnabled(), stripe: stripeEnabled() }} />;
 }

@@ -14,10 +14,12 @@ export default function Dashboard({
   userName,
   workspaces,
   data,
+  features,
 }: {
   userName: string;
   workspaces: WorkspaceSummary[];
   data: DashboardData;
+  features: { email: boolean; stripe: boolean };
 }) {
   const router = useRouter();
   const [lang, setLang] = useState<Lang>('en');
@@ -34,6 +36,11 @@ export default function Dashboard({
   const [invStatus, setInvStatus] = useState('PROCESSING');
   const [memEmail, setMemEmail] = useState('');
   const [memRole, setMemRole] = useState('CLIENT');
+  const [inviteRole, setInviteRole] = useState('CLIENT');
+  const [inviteDays, setInviteDays] = useState('3');
+  const [inviteEmail, setInviteEmail] = useState('');
+  const [inviteUrl, setInviteUrl] = useState<string | null>(null);
+  const [inviteCopied, setInviteCopied] = useState(false);
   const [delPw, setDelPw] = useState('');
   const [showDelete, setShowDelete] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
@@ -150,6 +157,41 @@ export default function Dashboard({
       setInvDesc('');
       setInvAmount('');
     }
+  }
+
+  async function makeInvite(e: React.FormEvent) {
+    e.preventDefault();
+    if (working) return;
+    setFormError(null);
+    setSaving(true);
+    try {
+      const res = await fetch('/api/invites', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ organizationId: org.id, role: inviteRole, days: Number(inviteDays), email: features.email && inviteEmail ? inviteEmail : undefined }),
+      });
+      const body = (await res.json().catch(() => null)) as { token?: string; error?: string } | null;
+      if (!res.ok || !body?.token) {
+        setFormError(res.status === 403 ? a.noPermission : (body?.error ?? 'Error'));
+        return;
+      }
+      setInviteUrl(`${window.location.origin}/join?t=${body.token}`);
+      if ((body as { emailed?: boolean }).emailed) setFormError(null);
+      setInviteEmail('');
+      setInviteCopied(false);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function copyInvite() {
+    if (!inviteUrl) return;
+    try {
+      await navigator.clipboard.writeText(inviteUrl);
+    } catch {
+      /* the link stays selectable */
+    }
+    setInviteCopied(true);
   }
 
   async function addMember(e: React.FormEvent) {
@@ -582,6 +624,19 @@ export default function Dashboard({
                       </span>
                     </td>
                     <td className="py-3.5 px-4 text-end">
+                      {features.stripe && inv.status !== 'PAID' && (
+                        <button
+                          onClick={async () => {
+                            const r = await fetch(`/api/invoices/${inv.id}/checkout`, { method: 'POST' });
+                            const j = (await r.json().catch(() => null)) as { url?: string; error?: string } | null;
+                            if (j?.url) window.location.assign(j.url);
+                            else setFormError(j?.error ?? 'Error');
+                          }}
+                          className="me-2 px-3 py-1 rounded-md bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 font-mono text-[11px] text-emerald-300 cursor-pointer"
+                        >
+                          {a.payNow}
+                        </button>
+                      )}
                       <a
                         href={`/api/invoices/${inv.id}/pdf`}
                         className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md bg-white/[0.04] hover:bg-blue-500/15 border border-white/10 hover:border-blue-500/30 font-mono text-[11px] text-zinc-200 hover:text-blue-300 transition-all"
@@ -646,6 +701,35 @@ export default function Dashboard({
                 </button>
               </form>
               <p className="text-[11px] text-zinc-500 mt-2">{a.memberHint}</p>
+              <form onSubmit={makeInvite} className="flex flex-wrap items-center gap-2 mt-4" aria-label={a.inviteTitle}>
+                <span className="text-xs text-zinc-300">{a.inviteTitle}</span>
+                <select value={inviteRole} onChange={(e) => setInviteRole(e.target.value)} aria-label={a.inviteRole} className="px-2 py-2 rounded-lg bg-black/40 border border-white/10 text-xs text-white">
+                  <option value="CLIENT">{a.roles.CLIENT}</option>
+                  <option value="MANAGER">{a.roles.MANAGER}</option>
+                </select>
+                <select value={inviteDays} onChange={(e) => setInviteDays(e.target.value)} aria-label={a.inviteDays} className="px-2 py-2 rounded-lg bg-black/40 border border-white/10 text-xs text-white">
+                  <option value="1">{a.inviteDay1}</option>
+                  <option value="3">{a.inviteDay3}</option>
+                  <option value="7">{a.inviteDay7}</option>
+                </select>
+                {features.email && (
+                  <input type="email" dir="ltr" autoCapitalize="off" autoCorrect="off" spellCheck={false} value={inviteEmail} onChange={(e) => setInviteEmail(e.target.value)} placeholder={a.inviteEmail}
+                    className="min-w-[10rem] px-3 py-2 rounded-lg bg-black/40 border border-white/10 text-xs text-white placeholder:text-zinc-600 focus:outline-none" />
+                )}
+                <button type="submit" disabled={working} className="px-3.5 py-2 rounded-lg bg-white/[0.06] hover:bg-white/10 border border-white/10 text-xs font-semibold text-white cursor-pointer disabled:opacity-60">
+                  {a.inviteCreate}
+                </button>
+              </form>
+              {inviteUrl && (
+                <div className="mt-3 p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-between gap-2">
+                  <div dir="ltr" className="text-[11px] font-mono text-white truncate select-all text-start">{inviteUrl}</div>
+                  <button onClick={copyInvite} className="px-2.5 py-1 rounded bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 font-mono text-[11px] shrink-0 cursor-pointer">
+                    {inviteCopied ? a.inviteCopied : a.inviteCopy}
+                  </button>
+                </div>
+              )}
+              <p className="text-[11px] text-zinc-500 mt-2">{a.inviteWarn}</p>
+              {!features.email && <p className="text-[11px] text-amber-400/80 mt-2">{a.noEmailNote}</p>}
             </>
           ) : (
             <p className="text-[11px] text-zinc-500 mt-3">{a.membersReadOnly}</p>

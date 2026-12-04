@@ -17,9 +17,16 @@ export default function LoginForm() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [lang, setLang] = useState<Lang>('en');
+  const [emailOn, setEmailOn] = useState(false);
+  const [verified, setVerified] = useState<string | null>(null);
   const [showPw, setShowPw] = useState(false);
   const isRTL = lang === 'ar';
   const lt = LOGIN_TEXT[lang];
+
+  useEffect(() => {
+    setVerified(new URLSearchParams(window.location.search).get('verified'));
+    fetch('/api/features').then((r) => r.json()).then((f: { email: boolean }) => setEmailOn(f.email)).catch(() => undefined);
+  }, []);
 
   useEffect(() => {
     const fromUrl = new URLSearchParams(window.location.search).get('lang');
@@ -44,10 +51,13 @@ export default function LoginForm() {
     });
     setBusy(false);
     if (!res.ok) {
-      setError(((await res.json().catch(() => null)) as { error?: string } | null)?.error ?? 'Sign-in failed');
+      const err = (await res.json().catch(() => null)) as { error?: string; code?: string } | null;
+      setError(err?.code === 'unverified' ? APP_TEXT[lang].errors.unverified : (err?.error ?? 'Sign-in failed'));
       return;
     }
-    window.location.assign('/');
+    const next = new URLSearchParams(window.location.search).get('next') ?? '';
+    // Only follow an invite-join path, never an arbitrary URL.
+    window.location.assign(/^\/join\?t=[A-Za-z0-9_.-]+$/.test(next) ? next : '/');
   }
 
   return (
@@ -120,6 +130,7 @@ export default function LoginForm() {
             </button>
           </div>
         </label>
+        {verified && <p className={`text-xs font-mono ${verified === '1' ? 'text-emerald-400' : 'text-rose-400'}`}>{verified === '1' ? APP_TEXT[lang].verifiedOk : APP_TEXT[lang].verifiedBad}</p>}
         {error && <p className="text-xs text-rose-400 font-mono">{error}</p>}
         <button
           type="submit"
@@ -128,6 +139,9 @@ export default function LoginForm() {
         >
           {busy ? '...' : 'Sign in'}
         </button>
+        {emailOn && (
+          <Link href="/forgot" className="block text-xs text-blue-400 hover:underline">{APP_TEXT[lang].forgotLink}</Link>
+        )}
         <p className="text-xs text-zinc-400">
           {APP_TEXT[lang].noAccount}{' '}
           <Link href="/signup" className="text-blue-400 hover:underline">

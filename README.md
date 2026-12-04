@@ -124,23 +124,37 @@ curl -H "Authorization: Bearer nx_live_..." http://localhost:3000/api/v1/ping
 ## Tests
 
 ```bash
-npm test            # 36 tests against a throwaway SQLite file
+npm test            # 51 tests against a throwaway SQLite file
 npm run typecheck   # tsc --noEmit
 ```
 
-The suite covers signup validation, the rate limiter, creating projects, invoices and members, isolation between a freshly signed-up user and other tenants, account deletion, the RBAC matrix, cross-tenant reads and writes, hash-only key storage, key authentication and revocation, session tamper and expiry checks, and PDF output.
+The suite covers signup validation, the rate limiter, creating projects, invoices and members, isolation between a freshly signed-up user and other tenants, account deletion, the RBAC matrix, cross-tenant reads and writes, hash-only key storage, key authentication and revocation, session tamper and expiry checks, PDF output (including Arabic), invite links, and the optional email and Stripe code paths. The email and Stripe tests use mocked providers only (see Optional features).
 
 ## Postgres and SQLite
 
 `prisma/schema.prisma` targets PostgreSQL and is what the live demo runs on. `prisma/schema.sqlite.prisma` is the same model set for SQLite, used by the test suite and by the zero-config local run. Role, status and tier are plain strings validated in TypeScript, so they can become native enums if you prefer.
 
+## Optional features (set env vars to turn on)
+
+Everything below is off unless configured, and the UI hides it when it is off. Copy `.env.example` and set:
+
+| Feature | Env vars | What you get |
+|---|---|---|
+| Email | `EMAIL_FROM` plus `RESEND_API_KEY` or `SMTP_URL`, and `APP_URL` | Signup requires email confirmation, "Forgot password?" flow (1 hour, single-use link), invite links can be emailed |
+| Stripe | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `APP_URL` | "Pay online" on unpaid invoices via Stripe Checkout (USD). Point a Stripe webhook at `/api/stripe/webhook` for `checkout.session.completed` |
+
+Notes:
+- Turning email on makes new signups unverified until they click the link. It touches the `PendingVerification` table, so run `prisma db push` first if you upgrade an existing database.
+- The webhook verifies the Stripe signature, then marks an invoice paid only if the invoice id, organization id and amount all match. Repeated events do nothing.
+- **What is tested how:** token logic, request shapes, signature checks, amount and cross-tenant checks run in the unit tests against mocked providers. No real email has been sent and no real Stripe account was used, so a first live run on your own keys is still your own acceptance test. Resend only delivers to arbitrary recipients from a domain you have verified.
+
 ## Honest limits
 
 - This is a hobby project on free tiers, not a finished product. It has no SLA, and the free database can be reset or removed.
-- **No email.** Email addresses are not verified, there is no password reset and no invite emails. "Inviting" a teammate means they sign up first and an admin then adds their email. Forgotten passwords cannot be recovered. Adding a member by email reveals whether an account exists, so it is rate limited and admin only.
+- **Email is off on the free demo.** Without email settings there is no email verification, no password reset and no emailed invites, so a forgotten password cannot be recovered on the live demo. Invites work as copyable links instead (multi-use, expiring after 1, 3 or 7 days, MANAGER or CLIENT only, valid only while the admin who made them is still an admin, and not individually revocable). Adding a member by email reveals whether an account exists, so it is rate limited and admin only.
 - **Rate limiting is best effort.** Per-IP and per-account limits live in server memory, so on serverless hosting each warm instance counts separately. Signup also has a database-backed global cap (40 new accounts per hour). There is no audit log, no CAPTCHA and no 2FA.
-- **PDFs are Latin-1 only.** The built-in PDF fonts cannot draw Arabic or other scripts, so those characters show as `?` in the PDF (the on-screen UI is fine).
-- Invoices are records plus a PDF. There is no tax calculation, no currency choice (USD) and no payments: no payment provider is connected.
+- **PDF fonts.** Invoices use Helvetica plus an embedded Noto Naskh Arabic font (OFL), so Arabic text is shaped and laid out right to left. Other scripts (for example Cyrillic or CJK) still show as `?`.
+- Invoices are records plus a PDF. There is no tax calculation, no currency choice (USD) and online payments only exist if you configure Stripe (see Optional features). The live demo has none.
 - "Tenant isolated (RLS)" in the UI means application-level scoping by `organizationId`. It is not PostgreSQL row-level security. On Postgres you could add RLS policies as a second layer.
 - The PDF fingerprint lets you check a document against its ledger row. It is not a digital signature, and the invoice does not calculate tax.
 - The Docker setup is written but not exercised in CI. The live demo runs on Vercel's free tier against Neon's free tier, so the first request after idle can take a second or two while Postgres wakes up.

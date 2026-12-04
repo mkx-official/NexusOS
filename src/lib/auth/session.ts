@@ -4,7 +4,7 @@ import { cookies } from 'next/headers';
 export const SESSION_COOKIE = 'nx_session';
 const MAX_AGE_SECONDS = 60 * 60 * 8;
 
-function secret(): string {
+export function secret(): string {
   const s = process.env.SESSION_SECRET;
   if (!s || s.length < 16) throw new Error('SESSION_SECRET must be set (16+ characters). See .env.example.');
   return s;
