@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { prisma } from '@/lib/db';
 import { assertCan, type TenantContext } from './context';
+import { InputError } from './work';
 
 export const KEY_PREFIX = 'nx_live_';
 
@@ -16,6 +17,9 @@ export function maskKey(secret: string): string {
 /** Mint a key for the caller's organization. The raw secret is returned once and never stored. */
 export async function mintKey(ctx: TenantContext, name: string) {
   assertCan(ctx, 'key:create');
+  if ((await prisma.apiKey.count({ where: { organizationId: ctx.organizationId, status: 'ACTIVE' } })) >= 20) {
+    throw new InputError('active key limit reached (20)', 409);
+  }
   const secret = KEY_PREFIX + randomBytes(24).toString('hex');
   const key = await prisma.apiKey.create({
     data: {

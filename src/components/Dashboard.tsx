@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Download, KeyRound, LogOut } from 'lucide-react';
 import { LANGS, TRANSLATIONS, type Lang } from '@/lib/i18n/translations';
+import { APP_TEXT } from '@/lib/i18n/app';
 import type { DashboardData, WorkspaceSummary } from '@/lib/tenant/queries';
 
 const CARD =
@@ -26,11 +27,24 @@ export default function Dashboard({
   const [error, setError] = useState<string | null>(null);
   const [cmdOpen, setCmdOpen] = useState(false);
   const [cmdQuery, setCmdQuery] = useState('');
+  const [projTitle, setProjTitle] = useState('');
+  const [projEnv, setProjEnv] = useState('STAGING');
+  const [invDesc, setInvDesc] = useState('');
+  const [invAmount, setInvAmount] = useState('');
+  const [invStatus, setInvStatus] = useState('PROCESSING');
+  const [memEmail, setMemEmail] = useState('');
+  const [memRole, setMemRole] = useState('CLIENT');
+  const [delPw, setDelPw] = useState('');
+  const [showDelete, setShowDelete] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
   const keyInput = useRef<HTMLInputElement>(null);
 
   const t = TRANSLATIONS[lang];
+  const a = APP_TEXT[lang];
   const isRTL = lang === 'ar';
-  const { org, projects, apiKeys, invoices, canManageKeys } = data;
+  const { org, projects, apiKeys, invoices, canManageKeys, canCreate, canManageMembers, members, userId } = data;
+  const isFree = org.tier === 'FREE';
+  const isEmpty = projects.length === 0 && invoices.length === 0 && apiKeys.length === 0;
   const usagePercent = Math.min(100, Math.round((org.apiUsage / org.apiLimit) * 100));
   const activeKeys = apiKeys.filter((k) => k.status === 'ACTIVE').length;
 
@@ -97,6 +111,57 @@ export default function Dashboard({
       setError(res.status === 403 ? t.forbidden : 'Error');
       return;
     }
+    router.refresh();
+  }
+
+  async function post(url: string, method: string, payload: Record<string, unknown>): Promise<boolean> {
+    setFormError(null);
+    const res = await fetch(url, {
+      method,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ organizationId: org.id, ...payload }),
+    });
+    if (!res.ok) {
+      const body = (await res.json().catch(() => null)) as { error?: string } | null;
+      setFormError(res.status === 403 ? a.noPermission : (body?.error ?? 'Error'));
+      return false;
+    }
+    router.refresh();
+    return true;
+  }
+
+  async function addProject(e: React.FormEvent) {
+    e.preventDefault();
+    if (await post('/api/projects', 'POST', { title: projTitle, environment: projEnv })) setProjTitle('');
+  }
+
+  async function addInvoice(e: React.FormEvent) {
+    e.preventDefault();
+    if (await post('/api/invoices', 'POST', { description: invDesc, amount: invAmount, status: invStatus })) {
+      setInvDesc('');
+      setInvAmount('');
+    }
+  }
+
+  async function addMember(e: React.FormEvent) {
+    e.preventDefault();
+    if (await post('/api/members', 'POST', { email: memEmail, role: memRole })) setMemEmail('');
+  }
+
+  async function deleteAccount(e: React.FormEvent) {
+    e.preventDefault();
+    if (!window.confirm(a.dangerConfirm)) return;
+    const res = await fetch('/api/account', {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ password: delPw }),
+    });
+    if (!res.ok) {
+      const body = (await res.json().catch(() => null)) as { error?: string } | null;
+      setFormError(body?.error ?? 'Error');
+      return;
+    }
+    router.replace('/login');
     router.refresh();
   }
 
@@ -210,6 +275,18 @@ export default function Dashboard({
       </header>
 
       <main className="relative z-10 max-w-7xl mx-auto px-6 py-8 space-y-6">
+        {isEmpty && (
+          <div className={`${CARD} border-blue-500/25`}>
+            <h2 className="text-sm font-semibold text-white">{a.onboardTitle}</h2>
+            <p className="text-xs text-zinc-400 mt-1 mb-3">{a.onboardSub}</p>
+            <ol className="list-decimal ps-5 space-y-1 text-xs text-zinc-300">
+              {a.steps.map((s) => (
+                <li key={s}>{s}</li>
+              ))}
+            </ol>
+          </div>
+        )}
+        {formError && <p role="alert" className="text-xs font-mono text-rose-400">{formError}</p>}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           <div className={`${CARD} flex flex-col justify-between`}>
             <div className="flex items-center justify-between">
@@ -253,10 +330,12 @@ export default function Dashboard({
                 />
               </div>
             </div>
-            <div className="pt-3 border-t border-white/[0.06] flex items-center justify-between text-xs font-mono text-zinc-400">
-              <span>{t.avgLatency}</span>
-              <span dir="ltr" className="text-zinc-300">99.99% SLA</span>
-            </div>
+            {!isFree && (
+              <div className="pt-3 border-t border-white/[0.06] flex items-center justify-between text-xs font-mono text-zinc-400">
+                <span>{t.avgLatency}</span>
+                <span dir="ltr" className="text-zinc-300">99.99% SLA</span>
+              </div>
+            )}
           </div>
 
           <div className={`${CARD} flex flex-col justify-between`}>
@@ -272,7 +351,7 @@ export default function Dashboard({
               <span className="text-zinc-400">
                 {t.activeKeysCount}: <span dir="ltr">{canManageKeys ? String(activeKeys).padStart(2, '0') : '--'}</span>
               </span>
-              <span dir="ltr" className="text-blue-400">SOC2 TYPE II</span>
+              <span dir="ltr" className="text-blue-400">{isFree ? 'FREE' : 'SOC2 TYPE II'}</span>
             </div>
           </div>
         </div>
@@ -287,6 +366,7 @@ export default function Dashboard({
               <span className="text-[11px] font-mono text-zinc-500">{t.liveSync}</span>
             </div>
             <div className="space-y-3.5">
+              {projects.length === 0 && <p className="text-xs text-zinc-500 font-mono">{a.projectsEmpty}</p>}
               {projects.map((proj) => (
                 <div key={proj.id} className="p-4 rounded-xl bg-white/[0.02] hover:bg-white/[0.04] border border-white/[0.07] transition-all">
                   <div className="flex items-center justify-between gap-2 mb-2">
@@ -315,6 +395,30 @@ export default function Dashboard({
                 </div>
               ))}
             </div>
+            {canCreate && (
+              <form onSubmit={addProject} className="flex gap-2 mt-4" aria-label={a.addProject}>
+                <input
+                  type="text"
+                  required
+                  maxLength={100}
+                  value={projTitle}
+                  onChange={(e) => setProjTitle(e.target.value)}
+                  placeholder={a.projectTitle}
+                  className="flex-1 min-w-0 px-3 py-2 rounded-lg bg-black/40 border border-white/10 text-xs text-white placeholder:text-zinc-600 focus:outline-none focus:border-blue-500/50"
+                />
+                <select
+                  value={projEnv}
+                  onChange={(e) => setProjEnv(e.target.value)}
+                  className="px-2 py-2 rounded-lg bg-black/40 border border-white/10 text-xs text-white"
+                >
+                  <option value="STAGING">{a.envStaging}</option>
+                  <option value="PRODUCTION">{a.envProduction}</option>
+                </select>
+                <button type="submit" className="px-3.5 py-2 rounded-lg bg-gradient-to-r from-blue-600 to-violet-600 text-white text-xs font-semibold cursor-pointer whitespace-nowrap">
+                  {a.createProject}
+                </button>
+              </form>
+            )}
           </div>
 
           <div className={`lg:col-span-6 ${CARD} flex flex-col`}>
@@ -323,9 +427,11 @@ export default function Dashboard({
                 <h2 className="text-sm font-semibold text-white tracking-wide">{t.apiKeysTitle}</h2>
                 <p className="text-xs text-zinc-400 mt-0.5">{t.apiKeysSub}</p>
               </div>
-              <span dir="ltr" className="text-[10px] font-mono px-2 py-0.5 rounded bg-white/[0.05] text-zinc-300 border border-white/10">
-                TLS 1.3 ONLY
-              </span>
+              {!isFree && (
+                <span dir="ltr" className="text-[10px] font-mono px-2 py-0.5 rounded bg-white/[0.05] text-zinc-300 border border-white/10">
+                  TLS 1.3 ONLY
+                </span>
+              )}
             </div>
 
             {!canManageKeys ? (
@@ -410,6 +516,38 @@ export default function Dashboard({
             <h2 className="text-sm font-semibold text-white tracking-wide">{t.billingTitle}</h2>
             <p className="text-xs text-zinc-400 mt-0.5">{t.billingSub} {org.name}</p>
           </div>
+          {canCreate && (
+            <form onSubmit={addInvoice} className="flex flex-wrap gap-2 mb-4" aria-label={a.newInvoice}>
+              <input
+                type="text"
+                required
+                maxLength={80}
+                value={invDesc}
+                onChange={(e) => setInvDesc(e.target.value)}
+                placeholder={a.invDesc}
+                className="flex-1 min-w-[10rem] px-3 py-2 rounded-lg bg-black/40 border border-white/10 text-xs text-white placeholder:text-zinc-600 focus:outline-none focus:border-blue-500/50"
+              />
+              <input
+                type="text"
+                required
+                inputMode="decimal"
+                dir="ltr"
+                value={invAmount}
+                onChange={(e) => setInvAmount(e.target.value)}
+                placeholder={a.invAmount}
+                className="w-36 px-3 py-2 rounded-lg bg-black/40 border border-white/10 text-xs text-white placeholder:text-zinc-600 focus:outline-none focus:border-blue-500/50"
+              />
+              <select value={invStatus} onChange={(e) => setInvStatus(e.target.value)} className="px-2 py-2 rounded-lg bg-black/40 border border-white/10 text-xs text-white">
+                <option value="PROCESSING">{a.invPending}</option>
+                <option value="PAID">{a.invPaid}</option>
+              </select>
+              <button type="submit" className="px-3.5 py-2 rounded-lg bg-gradient-to-r from-blue-600 to-violet-600 text-white text-xs font-semibold cursor-pointer whitespace-nowrap">
+                {a.createInvoice}
+              </button>
+            </form>
+          )}
+          {invoices.length === 0 && <p className="text-xs text-zinc-500 font-mono mb-2">{a.invoicesEmpty}</p>}
+          {canCreate && <p className="text-[11px] text-zinc-500 mb-2">{a.pdfNote}</p>}
           <div className="overflow-x-auto">
             <table className="w-full text-start border-collapse">
               <thead>
@@ -431,7 +569,7 @@ export default function Dashboard({
                     <td dir="ltr" className="py-3.5 px-4 font-mono font-semibold text-white text-start">{inv.amount}</td>
                     <td className="py-3.5 px-4">
                       <span className="px-2 py-0.5 rounded text-[10px] font-mono bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-                        {t.statusMap[inv.status] ?? inv.status}
+                        {inv.status === 'PROCESSING' ? a.invPending : (t.statusMap[inv.status] ?? inv.status)}
                       </span>
                     </td>
                     <td className="py-3.5 px-4 text-end">
@@ -447,6 +585,87 @@ export default function Dashboard({
               </tbody>
             </table>
           </div>
+        </div>
+
+        <div className={CARD}>
+          <h2 className="text-sm font-semibold text-white tracking-wide">{a.teamTitle}</h2>
+          <p className="text-xs text-zinc-400 mt-0.5 mb-4">{a.teamSub} {org.name}</p>
+          <div className="space-y-2">
+            {members.map((m) => (
+              <div key={m.userId} className="p-3 rounded-xl bg-white/[0.02] border border-white/[0.07] flex items-center justify-between gap-3 text-xs">
+                <div className="min-w-0">
+                  <span className="text-zinc-200">{m.name}</span>{' '}
+                  {m.userId === userId && <span className="text-zinc-500">({a.you})</span>}
+                  <div dir="ltr" className="font-mono text-[11px] text-zinc-500 truncate text-start">{m.email}</div>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-blue-500/10 text-blue-300 border border-blue-500/25">{a.roles[m.role]}</span>
+                  {canManageMembers && m.userId !== userId && (
+                    <button
+                      onClick={() => post('/api/members', 'DELETE', { userId: m.userId })}
+                      className="px-2.5 py-1 rounded-md bg-rose-500/10 hover:bg-rose-500/20 text-[11px] font-mono text-rose-400 cursor-pointer"
+                    >
+                      {a.remove}
+                    </button>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+          {canManageMembers ? (
+            <>
+              <form onSubmit={addMember} className="flex flex-wrap gap-2 mt-4">
+                <input
+                  type="email"
+                  required
+                  dir="ltr"
+                  autoCapitalize="off"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  value={memEmail}
+                  onChange={(e) => setMemEmail(e.target.value)}
+                  placeholder={a.memberEmail}
+                  className="flex-1 min-w-[12rem] px-3 py-2 rounded-lg bg-black/40 border border-white/10 text-xs text-white placeholder:text-zinc-600 focus:outline-none focus:border-blue-500/50"
+                />
+                <select value={memRole} onChange={(e) => setMemRole(e.target.value)} className="px-2 py-2 rounded-lg bg-black/40 border border-white/10 text-xs text-white">
+                  <option value="CLIENT">{a.roles.CLIENT}</option>
+                  <option value="MANAGER">{a.roles.MANAGER}</option>
+                  <option value="ADMIN">{a.roles.ADMIN}</option>
+                </select>
+                <button type="submit" className="px-3.5 py-2 rounded-lg bg-gradient-to-r from-blue-600 to-violet-600 text-white text-xs font-semibold cursor-pointer whitespace-nowrap">
+                  {a.addMember}
+                </button>
+              </form>
+              <p className="text-[11px] text-zinc-500 mt-2">{a.memberHint}</p>
+            </>
+          ) : (
+            <p className="text-[11px] text-zinc-500 mt-3">{a.membersReadOnly}</p>
+          )}
+        </div>
+
+        <div className="flex flex-col gap-3 text-[11px] text-zinc-500 pb-6">
+          <p>{a.footerNote}</p>
+          <button onClick={() => setShowDelete((v) => !v)} className="self-start text-zinc-500 hover:text-rose-400 underline cursor-pointer">
+            {a.dangerTitle}
+          </button>
+          {showDelete && (
+            <form onSubmit={deleteAccount} className={`${CARD} max-w-md space-y-3`}>
+              <p className="text-xs text-zinc-400">{a.dangerBody}</p>
+              <input
+                type="password"
+                required
+                dir="ltr"
+                autoComplete="current-password"
+                value={delPw}
+                onChange={(e) => setDelPw(e.target.value)}
+                placeholder={a.dangerPassword}
+                className="w-full px-3 py-2 rounded-lg bg-black/40 border border-white/10 text-xs text-white focus:outline-none focus:border-rose-500/50"
+              />
+              <button type="submit" className="px-3.5 py-2 rounded-lg bg-rose-600/80 hover:bg-rose-600 text-white text-xs font-semibold cursor-pointer">
+                {a.dangerBtn}
+              </button>
+            </form>
+          )}
         </div>
       </main>
 

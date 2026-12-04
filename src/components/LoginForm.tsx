@@ -1,7 +1,16 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import Link from 'next/link';
+import { LANGS, type Lang } from '@/lib/i18n/translations';
+import { APP_TEXT } from '@/lib/i18n/app';
+
+const LOGIN_TEXT: Record<Lang, { show: string; hide: string }> = {
+  en: { show: 'Show password', hide: 'Hide password' },
+  ar: { show: 'إظهار كلمة المرور', hide: 'إخفاء كلمة المرور' },
+  de: { show: 'Passwort anzeigen', hide: 'Passwort verbergen' },
+};
 
 export default function LoginForm() {
   const router = useRouter();
@@ -9,6 +18,22 @@ export default function LoginForm() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [lang, setLang] = useState<Lang>('en');
+  const [showPw, setShowPw] = useState(false);
+  const isRTL = lang === 'ar';
+  const lt = LOGIN_TEXT[lang];
+
+  useEffect(() => {
+    const fromUrl = new URLSearchParams(window.location.search).get('lang');
+    const stored = fromUrl ?? window.localStorage.getItem('nx_lang');
+    if (stored === 'en' || stored === 'ar' || stored === 'de') setLang(stored);
+  }, []);
+
+  useEffect(() => {
+    document.documentElement.lang = lang;
+    document.documentElement.dir = isRTL ? 'rtl' : 'ltr';
+    window.localStorage.setItem('nx_lang', lang);
+  }, [lang, isRTL]);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -17,7 +42,7 @@ export default function LoginForm() {
     const res = await fetch('/api/auth/login', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email, password }),
+      body: JSON.stringify({ email: email.trim(), password: password.trim() }),
     });
     setBusy(false);
     if (!res.ok) {
@@ -34,6 +59,7 @@ export default function LoginForm() {
       <div className="pointer-events-none fixed top-[-18%] left-1/2 -translate-x-1/2 w-[900px] h-[380px] rounded-full bg-gradient-to-r from-blue-600/15 via-violet-600/15 to-cyan-500/10 blur-[130px]" />
       <form
         onSubmit={submit}
+        dir={isRTL ? 'rtl' : 'ltr'}
         className="relative z-10 w-full max-w-sm rounded-2xl bg-[#0B0D14]/90 border border-white/10 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] p-8 backdrop-blur-xl space-y-4"
       >
         <div dir="ltr" className="flex items-center gap-2.5 mb-2">
@@ -46,10 +72,27 @@ export default function LoginForm() {
             NEXUS<span className="text-blue-400 font-normal">//OS</span>
           </span>
         </div>
+        <div dir="ltr" aria-label="Language Switcher" className="flex gap-1 justify-end">
+          {LANGS.map((item) => (
+            <button
+              key={item.code}
+              type="button"
+              onClick={() => setLang(item.code)}
+              className={`px-2 py-0.5 rounded text-[10px] font-mono cursor-pointer border ${lang === item.code ? 'border-blue-400/40 text-blue-300 bg-blue-500/10' : 'border-white/10 text-zinc-500'}`}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
         <label className="block text-xs font-mono uppercase tracking-wider text-zinc-400">
           Email
           <input
             type="email"
+            dir="ltr"
+            autoCapitalize="off"
+            autoCorrect="off"
+            spellCheck={false}
+            autoComplete="username"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             className="mt-1 w-full px-3 py-2 rounded-lg bg-black/40 border border-white/10 text-sm text-white focus:outline-none focus:border-blue-500/50"
@@ -57,12 +100,28 @@ export default function LoginForm() {
         </label>
         <label className="block text-xs font-mono uppercase tracking-wider text-zinc-400">
           Password
-          <input
-            type="password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            className="mt-1 w-full px-3 py-2 rounded-lg bg-black/40 border border-white/10 text-sm text-white focus:outline-none focus:border-blue-500/50"
-          />
+          <div className="relative mt-1">
+            <input
+              type={showPw ? 'text' : 'password'}
+              dir="ltr"
+              autoCapitalize="off"
+              autoCorrect="off"
+              spellCheck={false}
+              autoComplete="current-password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              className="w-full ps-3 pe-20 py-2 rounded-lg bg-black/40 border border-white/10 text-sm text-white focus:outline-none focus:border-blue-500/50"
+            />
+            <button
+              type="button"
+              onClick={() => setShowPw((v) => !v)}
+              aria-pressed={showPw}
+              aria-label={showPw ? lt.hide : lt.show}
+              className="absolute inset-y-0 end-2 my-auto h-6 px-1.5 text-[10px] normal-case tracking-normal text-zinc-400 hover:text-white cursor-pointer"
+            >
+              {showPw ? lt.hide : lt.show}
+            </button>
+          </div>
         </label>
         {error && <p className="text-xs text-rose-400 font-mono">{error}</p>}
         <button
@@ -72,7 +131,13 @@ export default function LoginForm() {
         >
           {busy ? '...' : 'Sign in'}
         </button>
-        <p className="text-[11px] text-zinc-500 font-mono">Demo accounts are created by the seed script. See the README.</p>
+        <p className="text-xs text-zinc-400">
+          {APP_TEXT[lang].noAccount}{' '}
+          <Link href="/signup" className="text-blue-400 hover:underline">
+            {APP_TEXT[lang].createOne}
+          </Link>
+        </p>
+        <p className="text-[11px] text-zinc-500 font-mono" dir="ltr">Demo: admin@nexus.demo / NexusDemo#2026</p>
       </form>
     </div>
   );

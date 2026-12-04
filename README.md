@@ -4,7 +4,7 @@ A multi-tenant SaaS client and billing portal. One login, several client organiz
 
 Built with Next.js (App Router), TypeScript, Tailwind CSS, Prisma on PostgreSQL (Neon in the live demo) and pdf-lib.
 
-> **Live demo:** https://nexusos-mkx-official.vercel.app/ , running on Vercel's free tier with a Neon Postgres database and the demo seed data. Log in with `admin@nexus.demo` / `NexusDemo#2026` (ADMIN) or `client@orbital.demo` / `NexusDemo#2026` (CLIENT). It is a portfolio demo, so please don't put anything real in it.
+> **Live site:** https://nexusos-mkx-official.vercel.app/ , a hobby deployment on Vercel's free tier with a Neon Postgres database. Anyone can create their own workspace at `/signup`. The demo organizations are also there: log in with `admin@nexus.demo` / `NexusDemo#2026` (ADMIN) or `client@orbital.demo` / `NexusDemo#2026` (CLIENT). Free tiers mean no uptime promise and the data can be reset or removed, so please don't store sensitive or personal customer data in it.
 
 ![English and Arabic dashboards side by side](docs/screenshots/en-ar-side-by-side.png)
 
@@ -12,6 +12,9 @@ Built with Next.js (App Router), TypeScript, Tailwind CSS, Prisma on PostgreSQL 
 
 ## What it does
 
+- **Open self-signup.** A visitor registers with name, workspace name, email and password (10+ characters, a letter and a number, bcrypt-hashed) and gets a new private organization where they are ADMIN. The workspace starts empty with an onboarding card.
+- **Projects / clients, invoices, team.** ADMIN and MANAGER add projects (use one per client) and create invoices (description, USD amount, paid or pending) with a downloadable PDF. ADMINs add existing registered users to the workspace as ADMIN, MANAGER or CLIENT, and remove them (the last admin cannot be removed). Per-workspace caps: 50 projects, 200 invoices, 20 active keys, 20 members.
+- **Account deletion.** Signed-in users can delete their account with their password. Workspaces where they are the only member are deleted with all their data. Demo accounts are protected.
 - **Workspace switcher.** A user can belong to many organizations with a different role in each (in the demo: ADMIN at Orbital Dynamics AI, MANAGER at Kinetix Robotics Corp).
 - **Scoped API keys.** Minting returns the raw `nx_live_...` secret once. Only its SHA-256 hash and a masked prefix are stored. Keys can be revoked, and the `/api/v1/ping` endpoint shows bearer-key authentication end to end (hash lookup, revoked keys rejected, usage counted).
 - **PDF invoices.** `GET /api/invoices/:id/pdf` renders a dark-branded invoice with pdf-lib on the server. Each PDF carries a SHA-256 fingerprint of its ledger row.
@@ -29,7 +32,7 @@ More: [one-time key reveal](docs/screenshots/key-minted-en.png), [command palett
 
 | Layer | What enforces it |
 | --- | --- |
-| Identity | bcrypt password hashes. Session is an HMAC-SHA256 signed, `httpOnly`, `SameSite=Lax` cookie with an expiry. Login always runs a bcrypt compare, so unknown emails cost the same as wrong passwords. |
+| Identity | bcrypt password hashes (passwords and emails are trimmed before use). Login and signup are rate limited (see limits below). Session is an HMAC-SHA256 signed, `httpOnly`, `SameSite=Lax` cookie with an expiry. Login always runs a bcrypt compare, so unknown emails cost the same as wrong passwords. |
 | Tenant context | `resolveTenant(userId, organizationId)` reads the caller's `Membership`. No membership means no context. Routes answer **404** (not 403) for tenants you do not belong to, so ids cannot be probed. |
 | Data access | Every function in `src/lib/tenant/` takes a `TenantContext` and filters by `organizationId`. Mutations match `id` **and** `organizationId` together (`updateMany`), so a key id from another tenant cannot be revoked. |
 | RBAC | `can(role, permission)` in `src/lib/tenant/rbac.ts`. Checked on the server in the data layer, then mirrored in the UI. |
@@ -44,6 +47,9 @@ Role matrix:
 | Read invoices / download PDF | yes | yes | yes |
 | See API keys | yes | yes | no |
 | Create / revoke API keys | yes | yes | no |
+| Create projects and invoices | yes | yes | no |
+| See team members | yes | yes | no |
+| Add / remove members | yes | no | no |
 
 ## Project layout
 
@@ -53,17 +59,23 @@ prisma/
   seed.ts              2 organizations, 2 users, 3 memberships, projects, keys, invoices
 src/
   app/                 App Router pages and route handlers
+    signup/            self-signup page
     api/keys/          POST mint, DELETE revoke
+    api/projects/      POST create project
+    api/invoices/      POST create invoice
+    api/members/       POST add, DELETE remove member
+    api/account/       DELETE own account
     api/invoices/[id]/pdf/   server-side PDF
     api/v1/ping/       bearer-key authenticated example endpoint
-    api/auth/          login, logout
-  components/          Dashboard, LoginForm
+    api/auth/          login, signup, logout
+  components/          Dashboard, LoginForm, SignupForm
   lib/
     tenant/            rbac, context, scoped queries, key lifecycle
     billing/           invoice-pdf (pdf-lib)
-    auth/              signed session cookie
-    i18n/              EN / AR / DE dictionaries
-tests/                 vitest: RBAC, isolation, key hashing, sessions, PDF
+    auth/              signed session cookie, signup and account deletion, credential normalising
+    ratelimit.ts       in-memory rate limiter
+    i18n/              EN / AR / DE dictionaries (translations.ts for the dashboard, app.ts for signup, onboarding, team)
+tests/                 vitest: RBAC, isolation, signup, rate limiting, projects/invoices/members, key hashing, sessions, PDF
 ```
 
 ## Run it
@@ -73,7 +85,7 @@ Requires Node 20+ and a Postgres database (Neon, Supabase, or local). The repo a
 ```bash
 npm install
 cp .env.example .env        # set DATABASE_URL, DIRECT_URL and SESSION_SECRET (openssl rand -hex 32)
-npm run setup               # prisma db push + seed demo tenants
+npm run setup               # prisma db push + seed the demo tenants (only replaces the demo orgs and demo users, never real sign-ups)
 npm run dev                 # http://localhost:3000
 ```
 
@@ -112,11 +124,11 @@ curl -H "Authorization: Bearer nx_live_..." http://localhost:3000/api/v1/ping
 ## Tests
 
 ```bash
-npm test            # 18 tests against a throwaway SQLite file
+npm test            # 36 tests against a throwaway SQLite file
 npm run typecheck   # tsc --noEmit
 ```
 
-The suite covers the RBAC matrix, cross-tenant reads and writes, hash-only key storage, key authentication and revocation, session tamper and expiry checks, and PDF output.
+The suite covers signup validation, the rate limiter, creating projects, invoices and members, isolation between a freshly signed-up user and other tenants, account deletion, the RBAC matrix, cross-tenant reads and writes, hash-only key storage, key authentication and revocation, session tamper and expiry checks, and PDF output.
 
 ## Postgres and SQLite
 
@@ -124,10 +136,13 @@ The suite covers the RBAC matrix, cross-tenant reads and writes, hash-only key s
 
 ## Honest limits
 
-- This is a portfolio project with demo data, not a finished product. There is no signup, password reset, rate limiting or audit log.
+- This is a hobby project on free tiers, not a finished product. It has no SLA, and the free database can be reset or removed.
+- **No email.** Email addresses are not verified, there is no password reset and no invite emails. "Inviting" a teammate means they sign up first and an admin then adds their email. Forgotten passwords cannot be recovered. Adding a member by email reveals whether an account exists, so it is rate limited and admin only.
+- **Rate limiting is best effort.** Per-IP and per-account limits live in server memory, so on serverless hosting each warm instance counts separately. Signup also has a database-backed global cap (40 new accounts per hour). There is no audit log, no CAPTCHA and no 2FA.
+- **PDFs are Latin-1 only.** The built-in PDF fonts cannot draw Arabic or other scripts, so those characters show as `?` in the PDF (the on-screen UI is fine).
+- Invoices are records plus a PDF. There is no tax calculation, no currency choice (USD) and no payments: no payment provider is connected.
 - "Tenant isolated (RLS)" in the UI means application-level scoping by `organizationId`. It is not PostgreSQL row-level security. On Postgres you could add RLS policies as a second layer.
 - The PDF fingerprint lets you check a document against its ledger row. It is not a digital signature, and the invoice does not calculate tax.
-- Billing is a ledger only. No payment provider is connected.
 - The Docker setup is written but not exercised in CI. The live demo runs on Vercel's free tier against Neon's free tier, so the first request after idle can take a second or two while Postgres wakes up.
 
 ## License

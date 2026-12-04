@@ -16,13 +16,11 @@ const sha256 = (s: string) => createHash('sha256').update(s).digest('hex');
 const d = (iso: string) => new Date(`${iso}T09:00:00Z`);
 
 async function main() {
-  // Idempotent: wipe in dependency order, then recreate.
-  await prisma.apiKey.deleteMany();
-  await prisma.invoice.deleteMany();
-  await prisma.project.deleteMany();
-  await prisma.membership.deleteMany();
-  await prisma.organization.deleteMany();
-  await prisma.user.deleteMany();
+  // Idempotent, and safe on a database that has real sign-ups: only the demo
+  // organizations and demo users are removed (organization delete cascades to
+  // their projects, keys, invoices and memberships).
+  await prisma.organization.deleteMany({ where: { slug: { in: ['orbital-ai', 'kinetix-ops'] } } });
+  await prisma.user.deleteMany({ where: { email: { in: ['admin@nexus.demo', 'client@orbital.demo'] } } });
 
   const passwordHash = await bcrypt.hash(DEMO_PASSWORD, 12);
 

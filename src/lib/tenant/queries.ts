@@ -1,6 +1,7 @@
 import { prisma } from '@/lib/db';
 import { assertCan, type TenantContext } from './context';
 import { can, isRole, type Role } from './rbac';
+import { listMembers, type MemberRow } from './work';
 
 export interface WorkspaceSummary {
   id: string;
@@ -44,6 +45,10 @@ export interface DashboardData {
   apiKeys: { id: string; name: string; prefix: string; status: string; createdAt: string; lastUsed: string }[];
   invoices: { id: string; number: string; date: string; amount: string; plan: string; status: string }[];
   canManageKeys: boolean;
+  canCreate: boolean;
+  canManageMembers: boolean;
+  members: MemberRow[];
+  userId: string;
 }
 
 export function formatMoney(cents: number): string {
@@ -125,6 +130,10 @@ export async function getDashboard(ctx: TenantContext): Promise<DashboardData> {
       status: i.status,
     })),
     canManageKeys: can(ctx.role, 'key:create'),
+    canCreate: can(ctx.role, 'project:create') && can(ctx.role, 'invoice:create'),
+    canManageMembers: can(ctx.role, 'member:manage'),
+    members: can(ctx.role, 'member:read') ? await listMembers(ctx) : [],
+    userId: ctx.userId,
   };
 }
 

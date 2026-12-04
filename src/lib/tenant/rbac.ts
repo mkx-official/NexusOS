@@ -6,11 +6,15 @@ export type Permission =
   | 'invoice:read'
   | 'key:read'
   | 'key:create'
-  | 'key:revoke';
+  | 'key:revoke'
+  | 'project:create'
+  | 'invoice:create'
+  | 'member:read'
+  | 'member:manage';
 
 const MATRIX: Record<Role, readonly Permission[]> = {
-  ADMIN: ['project:read', 'invoice:read', 'key:read', 'key:create', 'key:revoke'],
-  MANAGER: ['project:read', 'invoice:read', 'key:read', 'key:create', 'key:revoke'],
+  ADMIN: ['project:read', 'invoice:read', 'key:read', 'key:create', 'key:revoke', 'project:create', 'invoice:create', 'member:read', 'member:manage'],
+  MANAGER: ['project:read', 'invoice:read', 'key:read', 'key:create', 'key:revoke', 'project:create', 'invoice:create', 'member:read'],
   CLIENT: ['project:read', 'invoice:read'],
 };
 
