@@ -2,7 +2,6 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { LANGS } from '@/lib/i18n/translations';
 import { APP_TEXT } from '@/lib/i18n/app';
 import { useLang } from '@/lib/i18n/useLang';
@@ -12,7 +11,6 @@ const INPUT =
 const LABEL = 'block text-xs font-mono uppercase tracking-wider text-zinc-400';
 
 export default function SignupForm() {
-  const router = useRouter();
   const { lang, setLang, isRTL } = useLang();
   const a = APP_TEXT[lang];
   const [name, setName] = useState('');
@@ -38,8 +36,8 @@ export default function SignupForm() {
         setError(a.errors[code] ?? a.errors.generic);
         return;
       }
-      router.replace('/');
-      router.refresh();
+      // Hard navigation: avoids a stale client router cache from before the session existed.
+      window.location.assign('/');
     } catch {
       setError(a.errors.generic);
     } finally {

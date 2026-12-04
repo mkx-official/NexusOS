@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { Download, KeyRound, LogOut } from 'lucide-react';
 import { LANGS, TRANSLATIONS, type Lang } from '@/lib/i18n/translations';
@@ -37,6 +37,9 @@ export default function Dashboard({
   const [delPw, setDelPw] = useState('');
   const [showDelete, setShowDelete] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+  const [pending, startTransition] = useTransition();
+  const [saving, setSaving] = useState(false);
+  const working = pending || saving;
   const keyInput = useRef<HTMLInputElement>(null);
 
   const t = TRANSLATIONS[lang];
@@ -115,19 +118,25 @@ export default function Dashboard({
   }
 
   async function post(url: string, method: string, payload: Record<string, unknown>): Promise<boolean> {
+    if (working) return false;
     setFormError(null);
-    const res = await fetch(url, {
-      method,
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ organizationId: org.id, ...payload }),
-    });
-    if (!res.ok) {
-      const body = (await res.json().catch(() => null)) as { error?: string } | null;
-      setFormError(res.status === 403 ? a.noPermission : (body?.error ?? 'Error'));
-      return false;
+    setSaving(true);
+    try {
+      const res = await fetch(url, {
+        method,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ organizationId: org.id, ...payload }),
+      });
+      if (!res.ok) {
+        const body = (await res.json().catch(() => null)) as { error?: string } | null;
+        setFormError(res.status === 403 ? a.noPermission : (body?.error ?? 'Error'));
+        return false;
+      }
+      startTransition(() => router.refresh());
+      return true;
+    } finally {
+      setSaving(false);
     }
-    router.refresh();
-    return true;
   }
 
   async function addProject(e: React.FormEvent) {
@@ -414,7 +423,7 @@ export default function Dashboard({
                   <option value="STAGING">{a.envStaging}</option>
                   <option value="PRODUCTION">{a.envProduction}</option>
                 </select>
-                <button type="submit" className="px-3.5 py-2 rounded-lg bg-gradient-to-r from-blue-600 to-violet-600 text-white text-xs font-semibold cursor-pointer whitespace-nowrap">
+                <button type="submit" disabled={working} className="px-3.5 py-2 rounded-lg bg-gradient-to-r from-blue-600 to-violet-600 text-white text-xs font-semibold cursor-pointer whitespace-nowrap disabled:opacity-60">
                   {a.createProject}
                 </button>
               </form>
@@ -541,7 +550,7 @@ export default function Dashboard({
                 <option value="PROCESSING">{a.invPending}</option>
                 <option value="PAID">{a.invPaid}</option>
               </select>
-              <button type="submit" className="px-3.5 py-2 rounded-lg bg-gradient-to-r from-blue-600 to-violet-600 text-white text-xs font-semibold cursor-pointer whitespace-nowrap">
+              <button type="submit" disabled={working} className="px-3.5 py-2 rounded-lg bg-gradient-to-r from-blue-600 to-violet-600 text-white text-xs font-semibold cursor-pointer whitespace-nowrap disabled:opacity-60">
                 {a.createInvoice}
               </button>
             </form>
@@ -632,7 +641,7 @@ export default function Dashboard({
                   <option value="MANAGER">{a.roles.MANAGER}</option>
                   <option value="ADMIN">{a.roles.ADMIN}</option>
                 </select>
-                <button type="submit" className="px-3.5 py-2 rounded-lg bg-gradient-to-r from-blue-600 to-violet-600 text-white text-xs font-semibold cursor-pointer whitespace-nowrap">
+                <button type="submit" disabled={working} className="px-3.5 py-2 rounded-lg bg-gradient-to-r from-blue-600 to-violet-600 text-white text-xs font-semibold cursor-pointer whitespace-nowrap disabled:opacity-60">
                   {a.addMember}
                 </button>
               </form>

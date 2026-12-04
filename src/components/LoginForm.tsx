@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { LANGS, type Lang } from '@/lib/i18n/translations';
 import { APP_TEXT } from '@/lib/i18n/app';
@@ -13,7 +12,6 @@ const LOGIN_TEXT: Record<Lang, { show: string; hide: string }> = {
 };
 
 export default function LoginForm() {
-  const router = useRouter();
   const [email, setEmail] = useState('admin@nexus.demo');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -49,8 +47,7 @@ export default function LoginForm() {
       setError(((await res.json().catch(() => null)) as { error?: string } | null)?.error ?? 'Sign-in failed');
       return;
     }
-    router.replace('/');
-    router.refresh();
+    window.location.assign('/');
   }
 
   return (
