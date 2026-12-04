@@ -89,4 +89,4 @@ export async function deleteAccount(userId: string) {
   });
 }
 
-export const PROTECTED_EMAILS = ['admin@nexus.demo', 'client@orbital.demo'];
+export const PROTECTED_EMAILS: string[] = ['admin@nexus.demo', 'client@orbital.demo'];

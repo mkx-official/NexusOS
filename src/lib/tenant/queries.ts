@@ -44,6 +44,7 @@ export interface DashboardData {
   projects: { id: string; code: string; title: string; environment: string; progress: number; eta: string }[];
   apiKeys: { id: string; name: string; prefix: string; status: string; createdAt: string; lastUsed: string }[];
   invoices: { id: string; number: string; date: string; amount: string; plan: string; status: string }[];
+  readOnly: boolean;
   canManageKeys: boolean;
   canCreate: boolean;
   canManageMembers: boolean;
@@ -129,6 +130,7 @@ export async function getDashboard(ctx: TenantContext): Promise<DashboardData> {
       plan: i.plan,
       status: i.status,
     })),
+    readOnly: !!ctx.readOnly,
     canManageKeys: can(ctx.role, 'key:create'),
     canCreate: can(ctx.role, 'project:create') && can(ctx.role, 'invoice:create'),
     canManageMembers: can(ctx.role, 'member:manage'),

@@ -4,6 +4,7 @@ import { prisma } from '@/lib/db';
 import { secret } from '@/lib/auth/session';
 import { sendEmail } from '@/lib/email';
 import { validateSignup } from '@/lib/auth/signup';
+import { isDemoEmail } from '@/lib/tenant/rbac';
 
 const sign = (purpose: string, payload: string) => createHmac('sha256', `${purpose}:${secret()}`).update(payload).digest('base64url');
 
@@ -35,7 +36,7 @@ export const resetToken = (userId: string, passwordHash: string, now = Date.now(
 /** Always resolves quietly, so callers cannot learn whether an email has an account. */
 export async function requestPasswordReset(email: string, baseUrl: string, now = Date.now()) {
   const user = await prisma.user.findUnique({ where: { email: email.trim().toLowerCase() } });
-  if (!user) return;
+  if (!user || isDemoEmail(user.email)) return;
   const link = `${baseUrl}/reset?t=${resetToken(user.id, user.passwordHash, now)}`;
   await sendEmail({ to: user.email, subject: 'Reset your NexusOS password', text: `Use this link within one hour to choose a new password:\n\n${link}\n\nIf you did not ask for this, ignore this email.` });
 }
@@ -46,7 +47,7 @@ export async function resetPassword(token: unknown, newPassword: unknown, now = 
   const check = validateSignup({ name: 'x', email: 'x@x.xx', password: newPassword, orgName: 'xx' });
   if (!check.ok) return { ok: false as const, error: 'weak_password' as const };
   const user = await prisma.user.findUnique({ where: { id: d.u } });
-  if (!user || pwTag(user.passwordHash) !== d.p) return { ok: false as const, error: 'invalid_token' as const };
+  if (!user || isDemoEmail(user.email) || pwTag(user.passwordHash) !== d.p) return { ok: false as const, error: 'invalid_token' as const };
   await prisma.user.update({ where: { id: user.id }, data: { passwordHash: await bcrypt.hash(check.password, 12) } });
   return { ok: true as const };
 }

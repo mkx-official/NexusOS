@@ -17,7 +17,7 @@ export interface AppText {
   teamTitle: string; teamSub: string; memberEmail: string; addMember: string; remove: string; you: string;
   roles: Record<string, string>; memberHint: string; membersReadOnly: string;
   dangerTitle: string; dangerBody: string; dangerPassword: string; dangerBtn: string; dangerConfirm: string;
-  footerNote: string; noPermission: string;
+  footerNote: string; noPermission: string; demoNote: string;
   inviteTitle: string; inviteRole: string; inviteDays: string; inviteDay1: string; inviteDay3: string; inviteDay7: string;
   inviteCreate: string; inviteCopy: string; inviteCopied: string; inviteWarn: string;
   joinTitle: string; joinBody: string; joinAccept: string; joinNeedAccount: string; joinInvalid: string; joinDone: string;
@@ -82,7 +82,7 @@ export const APP_TEXT: Record<Lang, AppText> = {
     resetTitle: 'Choose a new password', resetNewPw: 'New password', resetSave: 'Save password', resetDone: 'Password changed. You can sign in now.', resetInvalid: 'This reset link is invalid or has expired.',
     verifyCheck: 'Check your inbox and open the confirmation link to finish signing up.', verifiedOk: 'Email confirmed. You can sign in.', verifiedBad: 'That confirmation link is invalid or has expired.',
     inviteEmail: 'Email it to (optional)', inviteEmailSent: 'Invite emailed.', payNow: 'Pay online', payPaid: 'Paid', backToLogin: 'Back to sign in',
-    footerNote: 'Hobby deployment on free tiers. No email verification, no payments, data may be reset.', noPermission: 'Your role cannot do this.',
+    footerNote: 'Hobby deployment on free tiers. No email verification, no payments, data may be reset.', noPermission: 'Your role cannot do this.', demoNote: 'Shared sample workspace: the data is the same for every visitor and is read-only. Create your own workspace to add and edit data.',
   },
   ar: {
     show: 'إظهار كلمة المرور', hide: 'إخفاء كلمة المرور',
@@ -136,7 +136,7 @@ export const APP_TEXT: Record<Lang, AppText> = {
     resetTitle: 'اختار كلمة مرور جديدة', resetNewPw: 'كلمة المرور الجديدة', resetSave: 'حفظ كلمة المرور', resetDone: 'اتغيرت كلمة المرور. تقدر تسجل الدخول دلوقتي.', resetInvalid: 'رابط الاستعادة ده غير صالح أو انتهت صلاحيته.',
     verifyCheck: 'افتح بريدك واضغط على رابط التأكيد علشان تكمل التسجيل.', verifiedOk: 'تم تأكيد البريد. تقدر تسجل الدخول.', verifiedBad: 'رابط التأكيد ده غير صالح أو انتهت صلاحيته.',
     inviteEmail: 'ابعته على بريد (اختياري)', inviteEmailSent: 'اتبعتت الدعوة بالبريد.', payNow: 'ادفع أونلاين', payPaid: 'مدفوعة', backToLogin: 'رجوع لتسجيل الدخول',
-    footerNote: 'نشر تجريبي على خدمات مجانية. مفيش تأكيد بريد ولا دفع، والبيانات ممكن تتصفر.', noPermission: 'دورك مش بيسمح بكده.',
+    footerNote: 'نشر تجريبي على خدمات مجانية. مفيش تأكيد بريد ولا دفع، والبيانات ممكن تتصفر.', noPermission: 'دورك مش بيسمح بكده.', demoNote: 'مساحة عمل تجريبية مشتركة: البيانات واحدة لكل الزوار وللقراءة فقط. اعمل مساحة عمل خاصة بيك علشان تضيف وتعدل.',
   },
   de: {
     show: 'Passwort anzeigen', hide: 'Passwort verbergen',
@@ -190,6 +190,6 @@ export const APP_TEXT: Record<Lang, AppText> = {
     resetTitle: 'Neues Passwort wählen', resetNewPw: 'Neues Passwort', resetSave: 'Passwort speichern', resetDone: 'Passwort geändert. Du kannst dich jetzt anmelden.', resetInvalid: 'Dieser Link ist ungültig oder abgelaufen.',
     verifyCheck: 'Prüfe dein Postfach und öffne den Bestätigungslink, um die Anmeldung abzuschließen.', verifiedOk: 'E-Mail bestätigt. Du kannst dich anmelden.', verifiedBad: 'Dieser Bestätigungslink ist ungültig oder abgelaufen.',
     inviteEmail: 'Per E-Mail senden an (optional)', inviteEmailSent: 'Einladung per E-Mail gesendet.', payNow: 'Online bezahlen', payPaid: 'Bezahlt', backToLogin: 'Zurück zur Anmeldung',
-    footerNote: 'Hobby-Deployment auf kostenlosen Tarifen. Keine E-Mail-Verifizierung, keine Zahlungen, Daten können zurückgesetzt werden.', noPermission: 'Deine Rolle erlaubt das nicht.',
+    footerNote: 'Hobby-Deployment auf kostenlosen Tarifen. Keine E-Mail-Verifizierung, keine Zahlungen, Daten können zurückgesetzt werden.', noPermission: 'Deine Rolle erlaubt das nicht.', demoNote: 'Gemeinsamer Beispiel-Arbeitsbereich: Die Daten sind für alle Besucher gleich und schreibgeschützt. Erstelle deinen eigenen Arbeitsbereich, um Daten zu ändern.',
   },
 };

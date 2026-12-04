@@ -1,6 +1,6 @@
 import { prisma } from '@/lib/db';
 import { assertCan, type TenantContext } from './context';
-import { isRole, type Role } from './rbac';
+import { isDemoEmail, isRole, type Role } from './rbac';
 
 export const LIMITS = { projects: 50, invoices: 200, keys: 20, members: 20, maxAmountCents: 100_000_000 };
 
@@ -91,6 +91,7 @@ export async function addMember(ctx: TenantContext, input: { email?: unknown; ro
   const email = typeof input.email === 'string' ? input.email.trim().toLowerCase() : '';
   const role = typeof input.role === 'string' && isRole(input.role) ? input.role : null;
   if (!email || !role) throw new InputError('email and role required');
+  if (isDemoEmail(email)) throw new InputError('shared demo accounts cannot be added to workspaces', 403);
   const user = await prisma.user.findUnique({ where: { email }, select: { id: true } });
   if (!user) throw new InputError('no account with that email: ask them to sign up first', 404);
   const count = await prisma.membership.count({ where: { organizationId: ctx.organizationId } });

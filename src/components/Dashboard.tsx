@@ -52,6 +52,7 @@ export default function Dashboard({
   const t = TRANSLATIONS[lang];
   const a = APP_TEXT[lang];
   const isRTL = lang === 'ar';
+  const { readOnly } = data;
   const { org, projects, apiKeys, invoices, canManageKeys, canCreate, canManageMembers, members, userId } = data;
   const isFree = org.tier === 'FREE';
   const isEmpty = projects.length === 0 && invoices.length === 0 && apiKeys.length === 0;
@@ -102,7 +103,7 @@ export default function Dashboard({
     });
     const body = (await res.json().catch(() => null)) as { secret?: string; error?: string } | null;
     if (!res.ok || !body?.secret) {
-      setError(res.status === 403 ? t.forbidden : (body?.error ?? 'Error'));
+      setError(res.status === 403 ? (readOnly ? a.demoNote : t.forbidden) : (body?.error ?? 'Error'));
       return;
     }
     setSecret(body.secret);
@@ -118,7 +119,7 @@ export default function Dashboard({
       body: JSON.stringify({ organizationId: org.id, keyId }),
     });
     if (!res.ok) {
-      setError(res.status === 403 ? t.forbidden : 'Error');
+      setError(res.status === 403 ? (readOnly ? a.demoNote : t.forbidden) : 'Error');
       return;
     }
     router.refresh();
@@ -136,7 +137,7 @@ export default function Dashboard({
       });
       if (!res.ok) {
         const body = (await res.json().catch(() => null)) as { error?: string } | null;
-        setFormError(res.status === 403 ? a.noPermission : (body?.error ?? 'Error'));
+        setFormError(res.status === 403 ? (readOnly ? a.demoNote : a.noPermission) : (body?.error ?? 'Error'));
         return false;
       }
       startTransition(() => router.refresh());
@@ -172,7 +173,7 @@ export default function Dashboard({
       });
       const body = (await res.json().catch(() => null)) as { token?: string; error?: string } | null;
       if (!res.ok || !body?.token) {
-        setFormError(res.status === 403 ? a.noPermission : (body?.error ?? 'Error'));
+        setFormError(res.status === 403 ? (readOnly ? a.demoNote : a.noPermission) : (body?.error ?? 'Error'));
         return;
       }
       setInviteUrl(`${window.location.origin}/join?t=${body.token}`);
@@ -326,6 +327,11 @@ export default function Dashboard({
       </header>
 
       <main className="relative z-10 max-w-7xl mx-auto px-6 py-8 space-y-6">
+        {readOnly && (
+          <div role="note" data-testid="demo-banner" className="rounded-xl border border-amber-400/30 bg-amber-400/10 px-4 py-3 text-sm text-amber-200">
+            {a.demoNote}
+          </div>
+        )}
         {isEmpty && (
           <div className={`${CARD} border-blue-500/25`}>
             <h2 className="text-sm font-semibold text-white">{a.onboardTitle}</h2>

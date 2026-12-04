@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getSessionUserId } from '@/lib/auth/session';
 import { resolveTenant } from '@/lib/tenant/context';
-import { ForbiddenError } from '@/lib/tenant/rbac';
+import { DemoReadOnlyError, ForbiddenError } from '@/lib/tenant/rbac';
 import { InputError } from '@/lib/tenant/work';
 import { mintKey, revokeKey } from '@/lib/tenant/keys';
 
@@ -16,6 +16,7 @@ async function tenantFor(organizationId: unknown) {
 }
 
 function handle(err: unknown) {
+  if (err instanceof DemoReadOnlyError) return NextResponse.json({ error: err.message, code: err.code }, { status: 403 });
   if (err instanceof ForbiddenError) return NextResponse.json({ error: err.message }, { status: 403 });
   if (err instanceof InputError) return NextResponse.json({ error: err.message }, { status: err.status });
   throw err;
